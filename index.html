@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automated Highlighter Pen Production Line · Mohanad Hasan</title>
+<meta name="description" content="SRH Applied Mechatronics Advanced Programming project: a software-simulated 4-station highlighter pen line with Flask HMI, InfluxDB and Grafana.">
+<style>
+/* ---------- Tokens ---------- */
+:root{
+  --paper:#eceee9; --panel:#f7f8f5; --ink:#15202b; --ink2:#4a5865; --line:#c9cfc8;
+  --hl:#e4f93a; --hl-ink:#1b2400; --warn:#b4361c; --ok:#1d7a4d; --navy:#0f2233;
+  --disp:"Bahnschrift","Franklin Gothic Medium","Arial Narrow",system-ui,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{--paper:#0e1720;--panel:#15212d;--ink:#e8edf0;--ink2:#a5b3bf;--line:#2b3a48;--navy:#070d13;--warn:#ff8a70;--ok:#5ad19a}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--body)}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--hl);outline-offset:2px;box-shadow:0 0 0 5px var(--navy)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+/* ---------- Nav ---------- */
+header.nav{position:sticky;top:0;z-index:50;background:var(--navy);color:#e8edf0;border-bottom:3px solid var(--hl)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font:700 17px var(--disp);text-decoration:none;letter-spacing:.02em}
+.mark{width:26px;height:26px;background:var(--hl);display:grid;place-items:center;color:var(--hl-ink);font:800 13px var(--disp);transform:skewX(-8deg)}
+.links{display:flex;gap:4px;align-items:center}
+.links a{padding:8px 12px;text-decoration:none;font-size:15px;border-radius:3px}
+.links a:hover{background:rgba(255,255,255,.1)}
+.links a.cta{background:var(--hl);color:var(--hl-ink);font-weight:700;margin-left:8px}
+.burger{display:none;background:none;border:1px solid #5b6b79;color:#fff;padding:8px 12px;font:600 14px var(--body);cursor:pointer;border-radius:3px}
+@media (max-width:820px){
+  .burger{display:block}
+  .links{display:none;position:absolute;top:60px;left:0;right:0;background:var(--navy);flex-direction:column;align-items:stretch;padding:10px 20px 18px;border-bottom:3px solid var(--hl)}
+  .links.open{display:flex}
+  .links a.cta{margin:8px 0 0;text-align:center}
+}
+
+/* ---------- Hero ---------- */
+.hero{background:var(--navy);color:#e8edf0;padding:56px 0 48px;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:40px;align-items:center}
+.who{font:600 15px var(--mono);color:var(--hl);margin:0 0 14px}
+h1{font:800 clamp(38px,6vw,68px)/1 var(--disp);margin:0 0 18px;letter-spacing:-.01em}
+.sub{font-size:18px;color:#b9c6d1;max-width:52ch;margin:0 0 26px}
+.btns{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:28px}
+.btn{display:inline-block;padding:12px 20px;font-weight:700;text-decoration:none;border-radius:3px;border:2px solid var(--hl)}
+.btn.p{background:var(--hl);color:var(--hl-ink)}
+.btn.s{color:#fff}
+.btn:hover{transform:translateY(-1px)}
+.pills{display:flex;flex-wrap:wrap;gap:10px;padding:0;margin:0;list-style:none}
+.pills li{border:1px solid #3b5062;padding:8px 14px;border-radius:999px;font-size:14px;color:#c9d5de}
+.pills b{font:800 18px var(--disp);color:var(--hl);margin-right:6px}
+.schem{background:#0b1a27;border:1px solid #2b4054;padding:14px;border-radius:4px}
+.schem svg{width:100%;height:auto;display:block}
+.schem figcaption{font-size:13px;color:#9fb0be;margin-top:8px}
+@media (max-width:900px){.hero .wrap{grid-template-columns:1fr}}
+
+/* ---------- Sections ---------- */
+section.sec{padding:72px 0;border-bottom:1px solid var(--line)}
+.kick{font:700 14px var(--mono);color:var(--ink2);margin:0 0 6px}
+.kick span{background:var(--hl);color:var(--hl-ink);padding:2px 8px;margin-right:8px}
+h2{font:800 clamp(28px,4vw,42px)/1.1 var(--disp);margin:0 0 18px}
+h3{font:700 20px var(--disp);margin:0 0 8px}
+.lead{max-width:70ch;color:var(--ink2);font-size:17px}
+.grid{display:grid;gap:18px;margin-top:28px}
+.g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)}
+@media (max-width:980px){.g4{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--navy);padding:20px}
+.card p{margin:0 0 10px;color:var(--ink2);font-size:15px}
+.card.st{border-top-color:var(--hl)}
+.num{font:800 30px var(--disp);color:var(--ink);display:block;margin-bottom:4px}
+.tag{display:inline-block;font:600 13px var(--mono);padding:3px 8px;background:var(--navy);color:var(--hl);margin-top:4px}
+.fault{color:var(--warn);font-weight:600;font-size:14px}
+.note{border-left:5px solid var(--hl);background:var(--panel);padding:14px 18px;margin-top:24px;font-size:15px;color:var(--ink2);max-width:80ch}
+.note strong{color:var(--ink)}
+ul.tick{padding:0;list-style:none;margin:0}
+ul.tick li{padding:8px 0 8px 28px;position:relative;border-bottom:1px solid var(--line)}
+ul.tick li::before{content:"";position:absolute;left:0;top:15px;width:14px;height:8px;background:var(--hl);transform:skewX(-12deg)}
+.split{display:grid;grid-template-columns:1fr 1.2fr;gap:32px;align-items:start;margin-top:28px}
+@media (max-width:900px){.split{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:13px;background:var(--navy);color:var(--hl)}
+code{font-family:var(--mono);font-size:.9em;background:rgba(127,140,150,.2);padding:1px 5px}
+
+/* ---------- Screenshot frames ---------- */
+.frame{border:1px solid var(--line);background:var(--panel)}
+.frame .bar{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--navy);color:#cfd9e1;font:13px var(--mono)}
+.frame .bar button{background:var(--hl);color:var(--hl-ink);border:0;padding:5px 10px;font:700 12px var(--body);cursor:pointer;border-radius:2px}
+.frame .shot{aspect-ratio:16/10;position:relative;display:grid;place-items:center;overflow:hidden}
+.frame img{width:100%;height:100%;object-fit:cover;object-position:top}
+.frame .fallback{position:absolute;inset:0;padding:16px;display:none}
+.frame.nofile .fallback,.frame.preview .fallback{display:block}
+.frame.nofile img,.frame.preview img{display:none}
+.frame figcaption{padding:10px 12px;font-size:13px;color:var(--ink2)}
+/* HMI + Grafana mock previews */
+.mock{height:100%;display:grid;gap:10px;align-content:start;font-size:13px}
+.led{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ok);margin-right:6px}
+.mbtn{display:flex;gap:8px}
+.mbtn i{font-style:normal;padding:6px 12px;border-radius:3px;font-weight:700;color:#fff}
+.bgn{background:#1d7a4d}.bst{background:#8a6a00}.brs{background:#46576a}
+.mrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mrow div{border:1px solid var(--line);padding:8px}
+.mrow b{display:block;font:800 22px var(--disp)}
+.spark{height:70px;border:1px solid var(--line);background:linear-gradient(transparent 49%,rgba(255,60,40,.5) 50%,transparent 51%)}
+.spark svg{width:100%;height:100%}
+
+/* ---------- Architecture ---------- */
+.flow{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-top:28px;counter-reset:s}
+.flow .node{background:var(--panel);border:1px solid var(--line);padding:16px;position:relative;margin-right:22px}
+.flow .node:last-child{margin-right:0}
+.flow .node:not(:last-child)::after{content:"";position:absolute;right:-23px;top:50%;width:22px;height:3px;background:var(--navy)}
+.flow .node:not(:last-child)::before{content:"";position:absolute;right:-24px;top:calc(50% - 5px);border:6px solid transparent;border-left:8px solid var(--navy);border-right:0;z-index:1}
+.flow .node b{font:800 26px var(--disp);display:block}
+.flow small{display:block;color:var(--ink2);font-size:13px;margin-top:6px}
+@media (max-width:980px){
+  .flow{grid-template-columns:1fr;gap:22px}
+  .flow .node{margin-right:0}
+  .flow .node:not(:last-child)::after{right:auto;left:30px;top:auto;bottom:-22px;width:3px;height:22px}
+  .flow .node:not(:last-child)::before{right:auto;left:25px;top:auto;bottom:-27px;border:6px solid transparent;border-top:8px solid var(--navy);border-bottom:0}
+}
+
+footer{background:var(--navy);color:#b9c6d1;padding:36px 0;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;align-items:flex-start}
+footer a{color:var(--hl)}
+</style>
+</head>
+<body>
+
+<!-- ================= NAV ================= -->
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><span class="mark">HP</span>Highlighter Line</a>
+    <button class="burger" id="burger" aria-expanded="false" aria-controls="links">Menu</button>
+    <nav class="links" id="links" aria-label="Main">
+      <a href="#overview">Overview</a>
+      <a href="#process">Process</a>
+      <a href="#hmi">HMI</a>
+      <a href="#monitoring">Monitoring</a>
+      <a href="#architecture">Architecture</a>
+      <a class="cta" href="https://github.com/qasemellen-netizen/automated-highlighter-pen-production" target="_blank" rel="noopener">GitHub repo</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+<!-- ================= HERO ================= -->
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <p class="who">Mohanad Hasan · 100008981</p>
+      <h1>Automated Highlighter Pen Production Line</h1>
+      <p class="sub">A software-simulated four-station line with a Flask operator panel, per-station defect checks and live event logging to InfluxDB and Grafana. Built for SRH Applied Mechatronics, Advanced Programming.</p>
+      <div class="btns">
+        <a class="btn p" href="#overview">Explore the project</a>
+        <a class="btn s" href="https://github.com/qasemellen-netizen/automated-highlighter-pen-production" target="_blank" rel="noopener">View source code</a>
+      </div>
+      <ul class="pills">
+        <li><b>04</b>stations</li>
+        <li><b>03</b>machine states</li>
+        <li><b>80°C</b>fault threshold</li>
+      </ul>
+    </div>
+    <figure class="schem" style="margin:0">
+      <!-- Concept schematic: 4 stations on a conveyor. Pure SVG, edit freely. -->
+      <svg viewBox="0 0 560 250" role="img" aria-label="Schematic of a conveyor line with four stations: barrel, reservoir, felt tip, cap">
+        <rect x="20" y="150" width="520" height="22" fill="#1c3348" stroke="#3b5a75"/>
+        <g stroke="#3b5a75" stroke-width="2"><path d="M50 150v22M100 150v22M150 150v22M200 150v22M250 150v22M300 150v22M350 150v22M400 150v22M450 150v22M500 150v22"/></g>
+        <g font-family="monospace" font-size="12" text-anchor="middle">
+          <g><rect x="40" y="60" width="100" height="70" fill="#14283a" stroke="#e4f93a" stroke-width="2"/><circle cx="60" cy="52" r="13" fill="#e4f93a"/><text x="60" y="56" fill="#1b2400" font-weight="700">01</text><text x="90" y="100" fill="#e8edf0">Barrel</text></g>
+          <g><rect x="160" y="60" width="100" height="70" fill="#14283a" stroke="#e4f93a" stroke-width="2"/><circle cx="180" cy="52" r="13" fill="#e4f93a"/><text x="180" y="56" fill="#1b2400" font-weight="700">02</text><text x="210" y="100" fill="#e8edf0">Reservoir</text></g>
+          <g><rect x="280" y="60" width="100" height="70" fill="#14283a" stroke="#e4f93a" stroke-width="2"/><circle cx="300" cy="52" r="13" fill="#e4f93a"/><text x="300" y="56" fill="#1b2400" font-weight="700">03</text><text x="330" y="100" fill="#e8edf0">Felt Tip</text></g>
+          <g><rect x="400" y="60" width="100" height="70" fill="#14283a" stroke="#e4f93a" stroke-width="2"/><circle cx="420" cy="52" r="13" fill="#e4f93a"/><text x="420" y="56" fill="#1b2400" font-weight="700">04</text><text x="450" y="100" fill="#e8edf0">Cap</text></g>
+        </g>
+        <!-- pen blanks travelling along the belt -->
+        <g fill="#e4f93a"><rect x="60" y="136" width="34" height="9" rx="4"/><rect x="190" y="136" width="34" height="9" rx="4" opacity=".8"/><rect x="320" y="136" width="34" height="9" rx="4" opacity=".6"/><rect x="440" y="136" width="34" height="9" rx="4" opacity=".4"/></g>
+        <text x="280" y="215" fill="#9fb0be" font-family="monospace" font-size="12" text-anchor="middle">pen IDs enter left, finished or defective pens exit right</text>
+      </svg>
+      <figcaption>Concept schematic of the simulated line. Not a photo or a CAD drawing of real hardware.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ================= 01 OVERVIEW ================= -->
+<section class="sec" id="overview"><div class="wrap">
+  <p class="kick"><span>01</span>Project overview</p>
+  <h2>One pen at a time through four checks</h2>
+  <p class="lead">The line is modeled entirely in software. Each pen gets a unique, sequential product ID and visits all four stations in order. Every station runs its own defect check, so a pen that fails at station 01 still passes through stations 02 to 04 and collects every defect reason it earns.</p>
+  <div class="grid g3">
+    <div class="card"><h3>Product defects</h3><p>A defective pen is counted and logged with its reasons. The machine keeps running.</p></div>
+    <div class="card"><h3>Machine faults</h3><p>A simulated temperature above 80°C puts the machine into <code>FAULTED</code>. This is separate from product defects and needs an operator Reset.</p></div>
+    <div class="card"><h3>Event logging</h3><p>Every pen and state change is written to InfluxDB and visualised in Grafana.</p></div>
+  </div>
+  <p class="note"><strong>Static site.</strong> This GitHub Pages site only describes the project. It is not a live control panel and does not connect to the Flask app, InfluxDB or Grafana. To run the system, start the Docker Compose stack from the repository.</p>
+</div></section>
+
+<!-- ================= 02 PROCESS ================= -->
+<section class="sec" id="process"><div class="wrap">
+  <p class="kick"><span>02</span>Manufacturing process</p>
+  <h2>Four stations, four independent failure modes</h2>
+  <p class="lead">Each station draws its own random number against its own probability. One station failing never changes the odds at another.</p>
+  <div class="grid g4">
+    <!-- TODO: replace p = __ with the real probability from your Python code (e.g. p = 0.05 → "5%"). -->
+    <article class="card st"><span class="num">01</span><h3>Barrel preparation</h3><p>The pen barrel is fed onto the carrier and inspected.</p><span class="fault">Fault reason: cracked barrel</span><br><span class="tag">p = __</span></article>
+    <article class="card st"><span class="num">02</span><h3>Ink reservoir insertion</h3><p>The ink reservoir is inserted into the barrel.</p><span class="fault">Fault reason: low ink level</span><br><span class="tag">p = __</span></article>
+    <article class="card st"><span class="num">03</span><h3>Felt tip installation</h3><p>The felt tip is pressed into the reservoir end.</p><span class="fault">Fault reason: misaligned felt tip</span><br><span class="tag">p = __</span></article>
+    <article class="card st"><span class="num">04</span><h3>Cap installation</h3><p>The cap is placed on the finished pen.</p><span class="fault">Fault reason: missing cap</span><br><span class="tag">p = __</span></article>
+  </div>
+  <p class="note"><strong>Simulation only.</strong> These probabilities describe the Python simulation. They are not measured factory defect rates.</p>
+
+  <h3 style="margin-top:48px">Technology stack</h3>
+  <div class="grid g3">
+    <div class="card"><h3>Python</h3><p>Backend logic: product IDs, station checks, state machine, temperature simulation.</p></div>
+    <div class="card"><h3>Flask</h3><p>Serves the HMI and exposes the Start, Stop and Reset endpoints.</p></div>
+    <div class="card"><h3>Docker Compose</h3><p>Runs the app, InfluxDB and Grafana together with one command.</p></div>
+    <div class="card"><h3>InfluxDB</h3><p>Time-series database that stores the <code>production_line</code> measurement.</p></div>
+    <div class="card"><h3>Grafana</h3><p>Dashboard for temperature, machine state and parts produced.</p></div>
+    <div class="card"><h3>HTML / CSS / JS</h3><p>Browser front end for the operator panel and this showcase page.</p></div>
+  </div>
+</div></section>
+
+<!-- ================= 04 HMI ================= -->
+<section class="sec" id="hmi"><div class="wrap">
+  <p class="kick"><span>03</span>Operator interface (HMI)</p>
+  <h2>Start, stop, reset, and see why</h2>
+  <div class="split">
+    <ul class="tick">
+      <li>Production runs automatically, one pen at a time, while the state is <code>RUNNING</code>.</li>
+      <li>Defective pens are logged with their reasons but do not stop the machine.</li>
+      <li>A simulated temperature above 80°C switches the machine to <code>FAULTED</code> and shows the fault message.</li>
+      <li>Operator controls: Start, Stop and Reset.</li>
+      <li>The panel shows temperature, totals, accepted and defective counts, and the current station.</li>
+    </ul>
+    <figure class="frame" id="hmiFrame" style="margin:0">
+      <div class="bar"><span>Flask HMI</span><button type="button" data-toggle="hmiFrame">Show preview</button></div>
+      <div class="shot">
+        <!-- DROP IN YOUR SCREENSHOT: save it as assets/hmi-screenshot.png in your repo (or change the src below). -->
+        <img src="assets/hmi-screenshot.png" alt="Screenshot of the Flask HMI showing machine state, counters and control buttons">
+        <div class="fallback"><div class="mock">
+          <div><span class="led"></span><b>RUNNING</b> · station 03 · pen #0142</div>
+          <div class="mbtn"><i class="bgn">Start</i><i class="bst">Stop</i><i class="brs">Reset</i></div>
+          <div class="mrow"><div>Produced<b>142</b></div><div>Accepted<b>131</b></div><div>Defective<b>11</b></div></div>
+          <div class="mrow"><div>Temperature<b>63 °C</b></div><div style="grid-column:span 2">Last defect<b style="font-size:15px">#0139 · low ink level</b></div></div>
+        </div></div>
+      </div>
+      <figcaption>Placeholder preview with illustrative numbers. Replace it with a real screenshot.</figcaption>
+    </figure>
+  </div>
+</div></section>
+
+<!-- ================= 05 MONITORING ================= -->
+<section class="sec" id="monitoring"><div class="wrap">
+  <p class="kick"><span>04</span>Data and monitoring</p>
+  <h2>What the line writes to InfluxDB</h2>
+  <div class="split">
+    <div>
+      <p class="lead" style="margin-top:0">Each event is stored in the <code>production_line</code> measurement.</p>
+      <table>
+        <tr><th>Field</th><th>Meaning</th></tr>
+        <tr><td>temperature</td><td>Simulated machine temperature in °C</td></tr>
+        <tr><td>total_produced</td><td>All pens produced since reset</td></tr>
+        <tr><td>accepted</td><td>Pens with no defect</td></tr>
+        <tr><td>defective</td><td>Pens with at least one defect</td></tr>
+        <tr><td>machine_state</td><td>Running, stopped or faulted</td></tr>
+        <tr><td>current_station</td><td>Station handling the current pen</td></tr>
+        <tr><td>fault_message</td><td>Reason for a FAULTED state</td></tr>
+        <tr><td>defect_reasons</td><td>Reasons a pen was rejected</td></tr>
+      </table>
+      <!-- Field names above are descriptive. Rename them to match the exact keys in your Python code. -->
+    </div>
+    <figure class="frame" id="grafFrame" style="margin:0">
+      <div class="bar"><span>Grafana dashboard</span><button type="button" data-toggle="grafFrame">Show preview</button></div>
+      <div class="shot">
+        <!-- DROP IN YOUR SCREENSHOT: save it as assets/grafana-dashboard.png (or change the src below). -->
+        <img src="assets/grafana-dashboard.png" alt="Screenshot of the Grafana dashboard showing temperature, machine state and parts produced">
+        <div class="fallback"><div class="mock">
+          <div class="mrow"><div>State<b style="color:var(--ok)">RUNNING</b></div><div>Produced<b>142</b></div><div>Temp<b>63 °C</b></div></div>
+          <div class="spark"><svg viewBox="0 0 200 60" preserveAspectRatio="none"><polyline fill="none" stroke="#e4f93a" stroke-width="2" points="0,45 20,40 40,42 60,30 80,34 100,22 120,26 140,15 160,20 180,12 200,16"/></svg></div>
+          <div style="color:var(--ink2)">Red line: 80°C fault threshold (illustrative)</div>
+        </div></div>
+      </div>
+      <figcaption>Static capture. Replace the preview with a screenshot of your own dashboard.</figcaption>
+    </figure>
+  </div>
+  <div class="card" style="margin-top:28px">
+    <h3>Observability layer</h3>
+    <p>Grafana is reached from the host at <code>http://localhost:3000</code> and reads InfluxDB inside the Docker Compose network at <code>http://influxdb:8086</code>. Adjust these if your <code>docker-compose.yml</code> maps other ports or service names.</p>
+    <p>The screenshots on this page are static captures taken during a run. They do not update.</p>
+  </div>
+</div></section>
+
+<!-- ================= 06 ARCHITECTURE ================= -->
+<section class="sec" id="architecture"><div class="wrap">
+  <p class="kick"><span>05</span>System architecture</p>
+  <h2>From browser to dashboard in five steps</h2>
+  <div class="flow">
+    <div class="node"><b>01</b>Browser<small>Operator opens the HMI</small></div>
+    <div class="node"><b>02</b>Flask HMI<small>Buttons and status, host port 5000</small></div>
+    <div class="node"><b>03</b>Python backend<small>Line logic and state machine</small></div>
+    <div class="node"><b>04</b>InfluxDB 2.7<small>Port 8086, bucket for production data</small></div>
+    <div class="node"><b>05</b>Grafana<small>Port 3000, queries InfluxDB</small></div>
+  </div>
+  <!-- Ports shown are common defaults. Update them if your compose file differs. -->
+
+  <div class="grid g2">
+    <div class="card"><h3>Task 3: Tools and AI use</h3>
+      <p>Git and GitHub hold the source and version history. Docker Compose runs the full stack reproducibly.</p>
+      <p>AI tools helped generate parts of the code. The report appendix lists the key prompts, the AI outputs, and the steps taken to find and fix errors in them.</p></div>
+    <div class="card"><h3>Task 4: Reflection</h3>
+      <p><b>Strengths:</b> clear separation of product defects and machine faults, and full per-station checks.</p>
+      <p><b>Limitations:</b> simulated data, no real sensors, no login or access control.</p>
+      <p><b>Future work:</b> quality control reports, a maintenance module (CMMS), alarms and real PLC data.</p></div>
+  </div>
+</div></section>
+</main>
+
+<!-- ================= FOOTER ================= -->
+<footer>
+  <div class="wrap">
+    <div><a class="brand" href="#top" style="color:#fff"><span class="mark">HP</span>Highlighter Line</a>
+      <p>Mohanad Hasan · 100008981<br>SRH Applied Mechatronics, Advanced Programming</p></div>
+    <div><p>Repository: <a href="https://github.com/qasemellen-netizen/automated-highlighter-pen-production" target="_blank" rel="noopener">qasemellen-netizen/automated-highlighter-pen-production</a><br>
+      Static showcase. Not a live control panel.</p>
+      <a href="#top">Back to top</a></div>
+  </div>
+</footer>
+
+<script>
+/* Mobile menu */
+const burger=document.getElementById('burger'),links=document.getElementById('links');
+burger.addEventListener('click',()=>{const o=links.classList.toggle('open');burger.setAttribute('aria-expanded',o)});
+links.addEventListener('click',e=>{if(e.target.tagName==='A'){links.classList.remove('open');burger.setAttribute('aria-expanded',false)}});
+
+/* Screenshot frames: show the placeholder preview automatically if the image file is missing,
+   and let the visitor toggle between preview and screenshot. */
+document.querySelectorAll('.frame').forEach(f=>{
+  const img=f.querySelector('img'),btn=f.querySelector('button');
+  const sync=()=>{btn.textContent=f.classList.contains('preview')||f.classList.contains('nofile')?'Show screenshot':'Show preview'};
+  img.addEventListener('error',()=>{f.classList.add('nofile');btn.hidden=true});
+  btn.addEventListener('click',()=>{f.classList.toggle('preview');sync()});
+});
+</script>
+</body>
+</html>
